@@ -43,11 +43,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     try {
-        const { data, error } = await dbClient
-            .from('report_snapshots')
-            .select('*')
-            .eq('id', snapshotId)
+        // القراءة عبر دالة get_report_snapshot (تُرجع لقطة واحدة بمعرّفها فقط) بدل قراءة الجدول مباشرة،
+        // حتى لا يستطيع المجهول سرد كل التقارير. إن لم تُنفَّذ الدالة بعد (13_phase4_report_snapshots.sql)
+        // نرجع للقراءة المباشرة القديمة فيعمل الرابط بأي ترتيب نشر.
+        let { data, error } = await dbClient
+            .rpc('get_report_snapshot', { p_id: snapshotId })
             .maybeSingle();
+
+        if (error && (error.code === 'PGRST202' || error.code === '42883')) {
+            ({ data, error } = await dbClient
+                .from('report_snapshots')
+                .select('*')
+                .eq('id', snapshotId)
+                .maybeSingle());
+        }
 
         if (error) throw error;
 

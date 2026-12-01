@@ -90,6 +90,14 @@
                             <option value="inactive">غير نشط</option>
                         </select>
                     </div>
+                    <!-- نوع الربط: يعرض الشركات التي لديها ربط نشط واحد على الأقل من النوع المختار -->
+                    <div class="filter-dropdown-wrapper">
+                        <select id="reportLinkTypeFilter">
+                            <option value="all">نوع الربط (الكل)</option>
+                            <option value="اضافة">اضافة</option>
+                            <option value="استضافة">استضافة</option>
+                        </select>
+                    </div>
                 </section>
 
                 <p class="report-results-count" id="reportResultsCount"></p>
@@ -133,6 +141,6 @@
     <script src="../../bootstrap/app-core.js"></script>
     <script src="../shared/sidebar.js?v=3"></script>
     <script src="../shared/navbar.js"></script>
-    <script src="../scripts/companies-report.js?v=6"></script>
+    <script src="../scripts/companies-report.js?v=7"></script>
 </body>
 </html>

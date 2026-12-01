@@ -84,6 +84,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const statusFilter = document.getElementById('reportStatusFilter');
     if (statusFilter) statusFilter.addEventListener('change', applyCompanyReportFilters);
 
+    // فلتر نوع الربط (اضافة/استضافة) — يُبقي الشركات التي لديها ربط نشط واحد على الأقل من النوع المختار
+    const linkTypeFilter = document.getElementById('reportLinkTypeFilter');
+    if (linkTypeFilter) linkTypeFilter.addEventListener('change', applyCompanyReportFilters);
+
     const btnExport = document.getElementById('btnExportExcel');
     if (btnExport) btnExport.addEventListener('click', exportCompanyReportToExcel);
 
@@ -337,7 +341,7 @@ function distinctSorted(values) {
 }
 
 // =========================================================================
-// 3. تطبيق الفلاتر: اسم الشركة + المدينة + نطاق تاريخ العقد + الحالة
+// 3. تطبيق الفلاتر: اسم الشركة + المدينة + نطاق تاريخ العقد + الحالة + نوع الربط
 // =========================================================================
 function applyCompanyReportFilters() {
     const nameQuery = (document.getElementById('reportCompanyNameSearchInput')?.value || '').toLowerCase().trim();
@@ -345,6 +349,7 @@ function applyCompanyReportFilters() {
     const fromDate = document.getElementById('reportFromDateInput')?.value || '';
     const toDate = document.getElementById('reportToDateInput')?.value || '';
     const statusValue = document.getElementById('reportStatusFilter')?.value || 'all';
+    const linkTypeValue = document.getElementById('reportLinkTypeFilter')?.value || 'all';
 
     filteredCompanyReportDataset = fullCompanyReportDataset.filter(row => {
         const matchesName = !nameQuery || row.name.toLowerCase().includes(nameQuery);
@@ -352,8 +357,11 @@ function applyCompanyReportFilters() {
         const matchesFromDate = !fromDate || (row.contract_date_raw && row.contract_date_raw >= fromDate);
         const matchesToDate = !toDate || (row.contract_date_raw && row.contract_date_raw <= toDate);
         const matchesStatus = statusValue === 'all' || row.status === statusValue;
+        const matchesLinkType = linkTypeValue === 'all'
+            || (linkTypeValue === 'اضافة' && row.addition_count > 0)
+            || (linkTypeValue === 'استضافة' && row.hosting_count > 0);
 
-        return matchesName && matchesCity && matchesFromDate && matchesToDate && matchesStatus;
+        return matchesName && matchesCity && matchesFromDate && matchesToDate && matchesStatus && matchesLinkType;
     });
 
     currentCompanyReportPage = 1;
