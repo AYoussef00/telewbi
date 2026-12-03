@@ -63,9 +63,57 @@ function wireOffDaysToggleChips() {
 //    (المكوّن المشترك: app/shared/company-multi-picker.js)
 // =========================================================================
 let companyPicker = null;
+let employeePicker = null;
+let employeesLoadSeq = 0; // لتجاهل ردود الطلبات القديمة عند تبديل الشركات بسرعة
+
+// تحميل موظفي الشركات المحددة (الروابط النشطة فقط) بقائمة الاختيار — كلهم محدَّدون افتراضياً
+async function handleCompaniesChanged(companyIds) {
+    if (!employeePicker) return;
+    const seq = ++employeesLoadSeq;
+    if (!companyIds || companyIds.length === 0) { employeePicker.setCompanies([]); return; }
+
+    try {
+        const { data, error } = await dbClient
+            .from('employee_links')
+            .select('employee_id, company_id, employees(id, name)')
+            .in('company_id', companyIds.map(Number))
+            .or(`link_end_date.is.null,link_end_date.gte.${getTodayDateStringForLinks()}`);
+        if (error) throw new Error(error.message);
+        if (seq !== employeesLoadSeq) return;
+
+        // الموظف المرتبط بأكثر من شركة محددة يظهر مرة واحدة (مع أسماء شركاته عند تعدد الشركات)
+        const byEmployee = new Map();
+        (data || []).filter(r => r.employees).forEach(r => {
+            const entry = byEmployee.get(r.employees.id) || { name: r.employees.name, companies: [] };
+            const cName = companyPicker ? companyPicker.getLabel(r.company_id) : '';
+            if (cName && !entry.companies.includes(cName)) entry.companies.push(cName);
+            byEmployee.set(r.employees.id, entry);
+        });
+        const multi = companyIds.length > 1;
+        const options = Array.from(byEmployee, ([id, e]) => ({
+            value: String(id),
+            label: multi && e.companies.length ? `${e.name} — ${e.companies.join('، ')}` : e.name
+        })).sort((a, b) => a.label.localeCompare(b.label, 'ar'));
+        employeePicker.setCompanies(options);
+    } catch (error) {
+        if (seq !== employeesLoadSeq) return;
+        console.error('تعذّر تحميل موظفي الشركات:', error.message);
+        employeePicker.setCompanies([]);
+    }
+}
 
 async function loadCompaniesForCombobox() {
-    companyPicker = CompanyMultiPicker.create({ containerId: 'companyMultiPicker' });
+    employeePicker = CompanyMultiPicker.create({
+        containerId: 'employeeMultiPicker',
+        countLabel: 'الموظفون المحددون',
+        autoSelectNew: true,
+        placeholder: 'ابحث باسم موظف لتصفية القائمة...',
+        emptyText: 'اختر شركة واحدة على الأقل لعرض موظفيها المرتبطين.'
+    });
+    companyPicker = CompanyMultiPicker.create({
+        containerId: 'companyMultiPicker',
+        onChange: (ids) => handleCompaniesChanged(ids)
+    });
 
     try {
         // الشركات النشطة فقط (السجلات القديمة بلا قيمة status تُعتبر نشطة)
@@ -274,10 +322,11 @@ document.addEventListener('DOMContentLoaded', async function() {
         const lateCount = lateRaw === '' ? 0 : Number(lateRaw);
 
         // --- تحقق أساسي من الحقول ---
-        ['company_id', 'from_date', 'to_date', 'off_days', 'checkin_from', 'checkin_to', 'checkout_from', 'checkout_to', 'absent_days', 'late_days'].forEach(f => setFieldError(f, null));
+        ['company_id', 'employees', 'from_date', 'to_date', 'off_days', 'checkin_from', 'checkin_to', 'checkout_from', 'checkout_to', 'absent_days', 'late_days'].forEach(f => setFieldError(f, null));
         let hasError = false;
 
         if (companyIds.length === 0) { setFieldError('company_id', 'الرجاء اختيار شركة واحدة على الأقل.'); hasError = true; }
+        else if (employeePicker && employeePicker.getSelectedIds().length === 0) { setFieldError('employees', 'الرجاء اختيار موظف واحد على الأقل.'); hasError = true; }
         if (!fromDate) { setFieldError('from_date', 'الرجاء تحديد تاريخ البداية.'); hasError = true; }
         if (!toDate) { setFieldError('to_date', 'الرجاء تحديد تاريخ النهاية.'); hasError = true; }
         if (fromDate && toDate && fromDate > toDate) { setFieldError('to_date', 'يجب أن يكون تاريخ النهاية بعد تاريخ البداية أو يساويه.'); hasError = true; }
@@ -327,7 +376,11 @@ document.addEventListener('DOMContentLoaded', async function() {
             // الفلتر قد يُعالَج نفس الموظف مرتين في حلقة توليد اليوم نفسه، وهو بالضبط
             // ما نريد تفاديه: عدم إضافة أكثر من سجل حضور/انصراف واحد لنفس الموظف
             // بنفس التاريخ.
-            const employees = Array.from(new Map(employeesRaw.map(e => [e.id, e])).values());
+            const employeesAll = Array.from(new Map(employeesRaw.map(e => [e.id, e])).values());
+
+            // 👥 الموظفون المحدَّدون فقط بقائمة الاختيار (الافتراضي: كلهم)
+            const selectedEmployeeIds = new Set((employeePicker ? employeePicker.getSelectedIds() : []).map(String));
+            const employees = employeesAll.filter(e => selectedEmployeeIds.has(String(e.id)));
 
             if (employees.length === 0) {
                 showFormAlert('لا يوجد موظفون مرتبطون بالشركات المحددة بعد. اربط الموظفين بها أولاً من شاشة "ربط الموظفين".', 'error');

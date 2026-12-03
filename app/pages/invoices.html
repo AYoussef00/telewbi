@@ -26,6 +26,13 @@
 </head>
 <body>
 
+    <!-- 🔄 شاشة التحميل بشعار الشركة — تُخفى تلقائياً بعد اكتمال تحميل السايدبار وشريط التنقل (app-core.js) -->
+    <div id="pageLoader" class="page-loader">
+        <div class="loader-ring"></div>
+        <img src="../../resources/images/logo.png" alt="شعار شركة بصمة الأعمال" class="loader-logo">
+    </div>
+
+
     <div class="app-container">
 
         <div id="sidebar-container"></div>
@@ -57,8 +64,13 @@
                             <option value="all">الحالة (الكل)</option>
                             <option value="unpaid">غير مدفوعة</option>
                             <option value="paid">مدفوعة</option>
-                            <option value="overdue">متأخرة</option>
+                            <option value="overdue">متأخرة (أكثر من 15 يوماً)</option>
                         </select>
+                    </div>
+                    <!-- بحث بالشهر: يطابق شهر تاريخ الفاتورة (اتركه فارغاً لعرض كل الأشهر) -->
+                    <div class="filter-dropdown-wrapper" style="display:flex; align-items:center; gap:6px;">
+                        <label for="invoiceMonthFilter" style="font-size:13px; color:#475569; font-weight:600; white-space:nowrap;">الشهر:</label>
+                        <input type="month" id="invoiceMonthFilter" onchange="searchInvoices()" style="padding:8px 10px; border:1px solid #e2e8f0; border-radius:6px; font-family:inherit; font-size:13px;">
                     </div>
                 </section>
 
@@ -95,8 +107,8 @@
 
     <script src="../../bootstrap/permissions.js?v=8"></script>
     <script src="../../bootstrap/app-core.js"></script>
-    <script src="../shared/sidebar.js?v=3"></script>
+    <script src="../shared/sidebar.js?v=5"></script>
     <script src="../shared/navbar.js"></script>
-    <script src="../scripts/invoices.js?v=4"></script>
+    <script src="../scripts/invoices.js?v=7"></script>
 </body>
 </html>

@@ -45,6 +45,7 @@ function initializeAppArchitecture() {
                     injectResponsiveOverlays();
                     routeHighlighterEngine();
                     applyStoredSidebarCollapseState();
+                    setupSidebarAutoCollapse();
 
                     // ⚠️ ننتظر (await) اكتمال الفلترة الفعلية حسب صلاحيات الدور هنا
                     // بالكامل *قبل* إظهار السايدبار — بحيث لا يُكشف للمستخدم إلا
@@ -135,6 +136,37 @@ function toggleSidebarCollapse() {
     if (isNowCollapsed) {
         document.querySelectorAll(".has-submenu.open").forEach(item => item.classList.remove("open"));
     }
+}
+
+/**
+ * 📐 طي القائمة الجانبية تلقائياً (وضع الأيقونات) عند التفاعل مع محتوى الصفحة:
+ * الضغط على أي جزء من الشاشة المعروضة (ويشمل الشريط العلوي وأزرار تبديل صفحات الجدول) أو الكتابة
+ * في أي حقل. لا يؤثر على التفضيل المحفوظ (localStorage) — هو طيّ مؤقت للصفحة الحالية فقط،
+ * ولا يعمل على الجوال (القائمة هناك درج منزلق يُغلق من خلفيته).
+ */
+const SIDEBAR_AUTO_COLLAPSE_MAX_MOBILE_WIDTH = 992; // نفس نقطة تحوّل الجوال بـ sidebar.css
+
+function autoCollapseSidebarOnContentInteraction(event) {
+    if (window.innerWidth <= SIDEBAR_AUTO_COLLAPSE_MAX_MOBILE_WIDTH) return;
+
+    const appShell = document.querySelector(".app-container");
+    if (!appShell || appShell.classList.contains("sidebar-collapsed")) return;
+
+    // تجاهل التفاعل داخل القائمة نفسها فقط (فتح القوائم الفرعية وزر الطي) — الشريط العلوي يُطوي القائمة كبقية الصفحة
+    const target = event.target;
+    if (target && target.closest && target.closest(".sidebar, .sidebar-overlay")) return;
+
+    appShell.classList.add("sidebar-collapsed");
+    document.querySelectorAll(".has-submenu.open").forEach(item => item.classList.remove("open"));
+}
+
+let autoCollapseListenersAttached = false;
+function setupSidebarAutoCollapse() {
+    if (autoCollapseListenersAttached) return;
+    autoCollapseListenersAttached = true;
+    // click: يغطي الضغط على الأزرار وصفحات الجدول وأي منطقة؛ input: يغطي الكتابة والاختيار من القوائم
+    document.addEventListener("click", autoCollapseSidebarOnContentInteraction, true);
+    document.addEventListener("input", autoCollapseSidebarOnContentInteraction, true);
 }
 
 /**

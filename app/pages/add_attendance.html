@@ -22,6 +22,13 @@
     <link rel="stylesheet" href="../../resources/css/add_attendance.css">
 </head>
 <body>
+
+    <!-- 🔄 شاشة التحميل بشعار الشركة — تُخفى تلقائياً بعد اكتمال تحميل السايدبار وشريط التنقل (app-core.js) -->
+    <div id="pageLoader" class="page-loader">
+        <div class="loader-ring"></div>
+        <img src="../../resources/images/logo.png" alt="شعار شركة بصمة الأعمال" class="loader-logo">
+    </div>
+
     <div class="app-container">
         <div id="sidebar-container"></div>
 
@@ -115,7 +122,7 @@
 
     <script src="../../bootstrap/permissions.js?v=8"></script>
     <script src="../../bootstrap/app-core.js"></script>
-    <script src="../shared/sidebar.js?v=3"></script>
+    <script src="../shared/sidebar.js?v=5"></script>
     <script src="../shared/navbar.js"></script>
     <script src="../scripts/add_attendance.js?v=3"></script>
 </body>

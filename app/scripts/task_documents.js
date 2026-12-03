@@ -231,30 +231,41 @@
             const taskId = new URLSearchParams(window.location.search).get('id');
             if (!taskId) return;
 
-            const { data: { session } } = await dbClient.auth.getSession();
-            if (!session) return;
+            // ⚡ نستخدم السياق الجاهز من view_task.js (المهمة والدور والتحقق من الملكية) بدل تكرار
+            // نفس الاستعلامات؛ يبقى المسار المستقل أدناه احتياطاً لو لم يكن view_task.js محمَّلاً.
+            let task, role, userName, session;
+            const shared = window.viewTaskReady ? await window.viewTaskReady : undefined;
+            if (shared === null) return; // لا مهمة معروضة (غير موجودة/بلا صلاحية)
+            if (shared) {
+                task = shared.task; role = shared.role; userName = shared.userName; session = shared.session;
+            } else {
+                const sess = await dbClient.auth.getSession();
+                session = sess.data.session;
+                if (!session) return;
 
-            const { data: profile } = await dbClient.from('users').select('role, name').eq('id', session.user.id).maybeSingle();
-            const role = (profile && profile.role) || null;
+                const { data: profile } = await dbClient.from('users').select('role, name').eq('id', session.user.id).maybeSingle();
+                role = (profile && profile.role) || null;
 
-            const { data: task } = await dbClient.from('tasks').select('id, assigned_to, company_id').eq('id', taskId).maybeSingle();
-            if (!task) return;
+                const { data: taskRow } = await dbClient.from('tasks').select('id, assigned_to, company_id').eq('id', taskId).maybeSingle();
+                if (!taskRow) return;
+                task = taskRow;
 
-            let hasAccess = true;
-            let userName = (profile && profile.name) || null;
+                let hasAccess = true;
+                userName = (profile && profile.name) || null;
 
-            if (role === 'employee') {
-                const { data: employeeRow } = await dbClient.from('employees').select('id, name').eq('user_id', session.user.id).maybeSingle();
-                hasAccess = !!employeeRow && task.assigned_to != null && String(employeeRow.id) === String(task.assigned_to);
-                if (employeeRow && employeeRow.name) userName = employeeRow.name;
-            } else if (role === 'company') {
-                if (task.company_id == null) { hasAccess = false; }
-                else {
-                    const { data: owned } = await dbClient.from('companies').select('id').eq('user_id', session.user.id);
-                    hasAccess = (owned || []).map(c => String(c.id)).includes(String(task.company_id));
+                if (role === 'employee') {
+                    const { data: employeeRow } = await dbClient.from('employees').select('id, name').eq('user_id', session.user.id).maybeSingle();
+                    hasAccess = !!employeeRow && task.assigned_to != null && String(employeeRow.id) === String(task.assigned_to);
+                    if (employeeRow && employeeRow.name) userName = employeeRow.name;
+                } else if (role === 'company') {
+                    if (task.company_id == null) { hasAccess = false; }
+                    else {
+                        const { data: owned } = await dbClient.from('companies').select('id').eq('user_id', session.user.id);
+                        hasAccess = (owned || []).map(c => String(c.id)).includes(String(task.company_id));
+                    }
                 }
+                if (!hasAccess) return;
             }
-            if (!hasAccess) return;
 
             ctx.task = task;
             ctx.userId = session.user.id;

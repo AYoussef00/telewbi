@@ -33,6 +33,13 @@
 </head>
 <body>
 
+    <!-- 🔄 شاشة التحميل بشعار الشركة — تُخفى تلقائياً بعد اكتمال تحميل السايدبار وشريط التنقل (app-core.js) -->
+    <div id="pageLoader" class="page-loader">
+        <div class="loader-ring"></div>
+        <img src="../../resources/images/logo.png" alt="شعار شركة بصمة الأعمال" class="loader-logo">
+    </div>
+
+
     <div class="app-container">
         <!-- 1. القائمة الجانبية المظلمة الاحترافية (Sidebar) -->
         <div id="sidebar-container"></div>
@@ -131,7 +138,7 @@
     <!-- استدعاء ملفات تشغيل المنطق البرمجي والمحاكاة بالتوالي -->
     <script src="../../bootstrap/permissions.js?v=8"></script>
     <script src="../../bootstrap/app-core.js"></script>
-    <script src="../shared/sidebar.js?v=3"></script>
+    <script src="../shared/sidebar.js?v=5"></script>
     <script src="../shared/navbar.js"></script>
     <script src="../shared/company-finance.js?v=2"></script>
     <script src="../shared/employee-salaries.js?v=2"></script>

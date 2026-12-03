@@ -24,6 +24,13 @@
     <link rel="stylesheet" href="../../resources/css/company-multi-picker.css">
 </head>
 <body>
+
+    <!-- 🔄 شاشة التحميل بشعار الشركة — تُخفى تلقائياً بعد اكتمال تحميل السايدبار وشريط التنقل (app-core.js) -->
+    <div id="pageLoader" class="page-loader">
+        <div class="loader-ring"></div>
+        <img src="../../resources/images/logo.png" alt="شعار شركة بصمة الأعمال" class="loader-logo">
+    </div>
+
     <div class="app-container">
         <div id="sidebar-container"></div>
 
@@ -41,7 +48,7 @@
                                 <span class="breadcrumb-separator" aria-hidden="true">/</span>
                                 <span class="breadcrumb-current">إضافة سجلات حضور متعددة</span>
                             </nav>
-                            <p class="view-subtitle">املأ التفاصيل أدناه لإضافة سجلات حضور لجميع موظفي الشركات المحددة، لأيام العمل ضمن النطاق المحدد وباستثناء أيام الإجازة الأسبوعية المختارة</p>
+                            <p class="view-subtitle">املأ التفاصيل أدناه لإضافة سجلات حضور لموظفي الشركات المحددة (كلهم أو من تختارهم)، لأيام العمل ضمن النطاق المحدد وباستثناء أيام الإجازة الأسبوعية المختارة</p>
                         </div>
                     </div>
 
@@ -54,6 +61,15 @@
                                 <label><span class="inline-field-icon" data-icon="building"></span> الشركات <span class="optional-tag">(يمكن اختيار أكثر من شركة)</span></label>
                                 <div id="companyMultiPicker"></div>
                                 <span class="field-error" id="error-company_id"></span>
+                            </div>
+                        </div>
+
+                        <!-- الموظفون: الافتراضي كل موظفي الشركات المحددة (الربط النشط)، ويمكن استبعاد من لا تريدهم -->
+                        <div class="form-grid">
+                            <div class="form-group full-width" id="group-employees">
+                                <label><span class="inline-field-icon" data-icon="people"></span> الموظفون <span class="optional-tag">(الافتراضي: كل موظفي الشركات المحددة)</span></label>
+                                <div id="employeeMultiPicker"></div>
+                                <span class="field-error" id="error-employees"></span>
                             </div>
                         </div>
 
@@ -162,9 +178,9 @@
 
     <script src="../../bootstrap/permissions.js?v=8"></script>
     <script src="../../bootstrap/app-core.js"></script>
-    <script src="../shared/sidebar.js?v=3"></script>
+    <script src="../shared/sidebar.js?v=5"></script>
     <script src="../shared/navbar.js"></script>
-    <script src="../shared/company-multi-picker.js?v=1"></script>
-    <script src="../scripts/attendance_bulk.js?v=5"></script>
+    <script src="../shared/company-multi-picker.js?v=2"></script>
+    <script src="../scripts/attendance_bulk.js?v=6"></script>
 </body>
 </html>

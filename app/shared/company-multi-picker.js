@@ -6,7 +6,9 @@
 // الاستخدام:
 //   const picker = CompanyMultiPicker.create({
 //       containerId: 'companyMultiPicker',
-//       onChange: (selectedIds /* string[] */) => { ... }
+//       onChange: (selectedIds /* string[] */) => { ... },
+//       countLabel: 'الشركات المحددة',  // اختياري: نص العدّاد (الافتراضي "الشركات المحددة")
+//       autoSelectNew: false        // اختياري: تحديد العناصر الجديدة تلقائياً عند setCompanies (مفيد لقائمة موظفين)
 //   });
 //   picker.setCompanies([{ value: '1', label: 'شركة أ' }, ...]);
 //   picker.getSelectedIds();      // string[]
@@ -15,12 +17,14 @@
 // كل النصوص تُبنى بـ textContent (بلا innerHTML) فلا حاجة لتهريب إضافي.
 // =========================================================================
 (function (global) {
-    function create({ containerId, onChange, placeholder }) {
+    function create({ containerId, onChange, placeholder, noun, countLabel, autoSelectNew, emptyText }) {
         const container = document.getElementById(containerId);
         if (!container) return null;
 
         let companies = [];
         const selected = new Set();
+        const known = new Set(); // كل القيم التي مرّت بالقائمة (للتمييز بين الجديد وما ألغى المستخدم تحديده)
+        const itemsCountLabel = countLabel || `${noun || 'الشركات'} المحددة`;
 
         container.classList.add('cmp-root');
         container.innerHTML = '';
@@ -67,7 +71,7 @@
             selectAll.checked = visible.length > 0 && selectedVisible === visible.length;
             selectAll.indeterminate = selectedVisible > 0 && selectedVisible < visible.length;
             countNote.textContent = companies.length
-                ? `الشركات المحددة: ${selected.size} من ${companies.length}`
+                ? `${itemsCountLabel}: ${selected.size} من ${companies.length}`
                 : '';
         }
 
@@ -77,12 +81,12 @@
             if (companies.length === 0) {
                 const p = document.createElement('p');
                 p.className = 'cmp-empty';
-                p.textContent = 'لا توجد شركات.';
+                p.textContent = emptyText || 'لا توجد شركات.';
                 list.appendChild(p);
             } else if (visible.length === 0) {
                 const p = document.createElement('p');
                 p.className = 'cmp-empty';
-                p.textContent = 'لا توجد شركات مطابقة للبحث.';
+                p.textContent = 'لا توجد نتائج مطابقة للبحث.';
                 list.appendChild(p);
             }
             visible.forEach(c => {
@@ -124,8 +128,11 @@
         return {
             setCompanies(newList) {
                 companies = (newList || []).map(c => ({ value: String(c.value), label: String(c.label) }));
-                // احذف أي تحديد لشركة لم تعد موجودة
+                // احذف أي تحديد لعنصر لم يعد موجوداً
                 Array.from(selected).forEach(id => { if (!companies.some(c => c.value === id)) selected.delete(id); });
+                Array.from(known).forEach(v => { if (!companies.some(c => c.value === v)) known.delete(v); });
+                // العناصر الجديدة تُحدَّد تلقائياً (إن طُلب)؛ ما سبق ظهوره يبقى كما اختاره المستخدم
+                companies.forEach(c => { if (!known.has(c.value)) { known.add(c.value); if (autoSelectNew) selected.add(c.value); } });
                 search.disabled = companies.length === 0;
                 selectAll.disabled = companies.length === 0;
                 render();

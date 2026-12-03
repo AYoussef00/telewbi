@@ -7,6 +7,22 @@
 const INVOICE_STATUS_LABELS_AR = { unpaid: 'غير مدفوعة', paid: 'مدفوعة', overdue: 'متأخرة' };
 const INVOICE_STATUS_BADGE_CLASS = { unpaid: 'status-badge-unpaid', paid: 'status-badge-active', overdue: 'status-badge-inactive' };
 
+// ⏰ مهلة السداد بالأيام من تاريخ الفاتورة: الفاتورة غير المدفوعة التي مرّ على تاريخها أكثر
+// من هذه المدة تُعرض "متأخرة" تلقائياً بالشاشة (حساب عرض فقط — لا يُغيّر قاعدة البيانات).
+const INVOICE_OVERDUE_AFTER_DAYS = 15;
+
+// الحالة المعروضة: المحفوظة بقاعدة البيانات، مع تحويل "غير مدفوعة" إلى "متأخرة" بعد المهلة
+function getEffectiveInvoiceStatus(invoice) {
+    const status = (invoice && invoice.status) || 'unpaid';
+    if (status !== 'unpaid' || !invoice.invoice_date) return status;
+    const invoiceDay = new Date(String(invoice.invoice_date).split('T')[0] + 'T00:00:00');
+    if (isNaN(invoiceDay)) return status;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const daysSince = Math.round((today - invoiceDay) / 86400000);
+    return daysSince > INVOICE_OVERDUE_AFTER_DAYS ? 'overdue' : status;
+}
+
 let localInvoicesCache = [];
 let filteredInvoicesCache = [];
 let currentInvoicePage = 1;
@@ -131,9 +147,18 @@ async function fetchAndRenderInvoices() {
     }
 
     localInvoicesCache = invoices;
-    filteredInvoicesCache = invoices;
-    currentInvoicePage = 1;
-    renderInvoicesTable(filteredInvoicesCache);
+
+    // 📅 الافتراضي بفلتر الشهر: الشهر الحالي (مرة واحدة عند أول تحميل فقط، حتى لا
+    // نُعيد فرضه بعد أن يمسحه المستخدم أو يغيّره ثم تُعاد تحميل القائمة بعد حذف/تعليم فاتورة)
+    const monthEl = document.getElementById('invoiceMonthFilter');
+    if (monthEl && !monthEl.dataset.defaultApplied) {
+        const now = new Date();
+        monthEl.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        monthEl.dataset.defaultApplied = '1';
+    }
+
+    // تطبيق كل الفلاتر الحالية (النص + الحالة + الشهر) على القائمة المحمَّلة
+    searchInvoices();
 }
 
 // 📑 بناء صفوف جدول الفواتير
@@ -156,7 +181,7 @@ function renderInvoicesTable(data) {
         const row = document.createElement('tr');
 
         const companyName = (invoice.companies && invoice.companies.name) ? invoice.companies.name : '—';
-        const status = invoice.status || 'unpaid';
+        const status = getEffectiveInvoiceStatus(invoice);
         const statusBadgeClass = INVOICE_STATUS_BADGE_CLASS[status] || 'status-badge-unpaid';
         const statusLabel = INVOICE_STATUS_LABELS_AR[status] || 'غير مدفوعة';
 
@@ -226,20 +251,26 @@ function setupInvoicesPaginationControls(totalItems) {
 }
 
 // 🔍 دالة البحث: تجمع البحث النصي الحر (اسم الشركة أو رقم الفاتورة المعروض)
-// مع فلتر الحالة
+// مع فلتر الحالة وفلتر الشهر
 function searchInvoices() {
     const text = (document.getElementById('invoiceSearchInput').value || '').toLowerCase().trim();
     const statusValue = document.getElementById('invoiceStatusFilter').value || 'all';
+    // YYYY-MM من حقل الشهر؛ فارغ = كل الأشهر
+    const monthEl = document.getElementById('invoiceMonthFilter');
+    const monthValue = monthEl ? monthEl.value : '';
 
     filteredInvoicesCache = localInvoicesCache.filter(invoice => {
         const companyName = (invoice.companies && invoice.companies.name) ? invoice.companies.name.toLowerCase() : '';
         const displayNumber = formatInvoiceDisplayNumber(invoice).toLowerCase();
         const matchesText = !text || companyName.includes(text) || displayNumber.includes(text);
 
-        const status = invoice.status || 'unpaid';
+        const status = getEffectiveInvoiceStatus(invoice);
         const matchesStatus = statusValue === 'all' || status === statusValue;
 
-        return matchesText && matchesStatus;
+        // شهر تاريخ الفاتورة (invoice_date بصيغة YYYY-MM-DD)
+        const matchesMonth = !monthValue || String(invoice.invoice_date || '').slice(0, 7) === monthValue;
+
+        return matchesText && matchesStatus && matchesMonth;
     });
 
     currentInvoicePage = 1;

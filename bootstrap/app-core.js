@@ -132,7 +132,8 @@ let currentLanguage = localStorage.getItem("appLang") || "ar";
 // dashboard.js). بقية صفحات النظام غير المتأثرة تستمر بانتظار طرفين فقط كما كانت.
 // =========================================================================
 let layoutReadyCount = 0;
-const LAYOUT_READY_REQUIRED = document.getElementById('adminDashboardView') ? 3 : 2; // السايدبار + شريط التنقل (+ تحديد دور لوحة التحكم إن وُجدت)
+const LAYOUT_READY_REQUIRED = (document.getElementById('adminDashboardView') ? 3 : 2)
+    + (document.querySelector('#pageLoader[data-wait-extra]') ? 1 : 0); // data-wait-extra: صفحة تُبلّغ بنفسها باكتمال بياناتها (مثل view_task.js) // السايدبار + شريط التنقل (+ تحديد دور لوحة التحكم إن وُجدت)
 const LAYOUT_READY_MIN_DISPLAY_MS = 350; // حد أدنى للعرض حتى لا تومض الشاشة بسرعة مفرطة
 let layoutReadyFallbackTimer = null;
 

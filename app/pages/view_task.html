@@ -50,6 +50,13 @@
     </style>
 </head>
 <body>
+
+    <!-- 🔄 شاشة التحميل بشعار الشركة — تُخفى تلقائياً بعد اكتمال تحميل السايدبار وشريط التنقل (app-core.js) -->
+    <div id="pageLoader" class="page-loader" data-wait-extra="1">
+        <div class="loader-ring"></div>
+        <img src="../../resources/images/logo.png" alt="شعار شركة بصمة الأعمال" class="loader-logo">
+    </div>
+
     <div class="app-container">
 
         <!-- اللوحة الجانبية للنظام -->
@@ -164,12 +171,12 @@
     <!-- استدعاء ملفات تشغيل المنطق البرمجي والمحاكاة بالتوالي -->
     <script src="../../bootstrap/permissions.js?v=8"></script>
     <script src="../../bootstrap/app-core.js"></script>
-    <script src="../shared/sidebar.js?v=3"></script>
+    <script src="../shared/sidebar.js?v=5"></script>
     <script src="../shared/navbar.js"></script>
     <!-- ربط ملف العمليات الخارجي الخاص بشاشة عرض بيانات المهمة -->
-    <script src="../scripts/view_task.js?v=3"></script>
+    <script src="../scripts/view_task.js?v=5"></script>
     <!-- 📎 رفع وعرض مستندات المهمة -->
-    <script src="../scripts/task_documents.js?v=2"></script>
+    <script src="../scripts/task_documents.js?v=3"></script>
 
 </body>
 </html>
