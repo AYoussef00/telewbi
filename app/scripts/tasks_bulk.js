@@ -88,76 +88,23 @@ async function loadCurrentUserScope() {
 }
 
 // =========================================================================
-// 2. مكوّن قائمة قابلة للبحث (Searchable Combobox) — اختيار الشركة حصرياً
+// 2. منتقي الشركات المتعدد — يمكن تحديد أكثر من شركة (أو "تحديد الكل")
+//    (المكوّن المشترك: app/shared/company-multi-picker.js)
 // =========================================================================
-function setupSearchableCombobox({ inputId, hiddenId, dropdownId, options, emptyText, onSelectExtra }) {
-    const input = document.getElementById(inputId);
-    const hidden = document.getElementById(hiddenId);
-    const dropdown = document.getElementById(dropdownId);
+let companyPicker = null;
+let employeesLoadSeq = 0; // لتجاهل ردود الطلبات القديمة عند تبديل التحديد بسرعة
 
-    function renderOptions(filterText) {
-        const normalized = (filterText || '').trim().toLowerCase();
-        const filtered = normalized ? options.filter(opt => opt.label.toLowerCase().includes(normalized)) : options;
-
-        dropdown.innerHTML = '';
-        if (filtered.length === 0) {
-            const emptyEl = document.createElement('div');
-            emptyEl.className = 'combo-empty';
-            emptyEl.textContent = emptyText || 'لا توجد نتائج مطابقة';
-            dropdown.appendChild(emptyEl);
-            return;
-        }
-
-        filtered.forEach(opt => {
-            const item = document.createElement('div');
-            item.className = 'combo-item';
-            if (String(hidden.value) === String(opt.value)) item.classList.add('selected');
-            item.textContent = opt.label;
-            item.addEventListener('mousedown', (e) => {
-                e.preventDefault();
-                hidden.value = opt.value;
-                input.value = opt.label;
-                closeDropdown();
-                hidden.dispatchEvent(new Event('change'));
-                if (onSelectExtra) onSelectExtra(opt);
-            });
-            dropdown.appendChild(item);
-        });
-    }
-
-    function openDropdown() { renderOptions(''); dropdown.classList.add('open'); }
-    function closeDropdown() { dropdown.classList.remove('open'); }
-
-    input.addEventListener('focus', () => { input.select(); openDropdown(); });
-    input.addEventListener('input', () => { renderOptions(input.value); dropdown.classList.add('open'); });
-    input.addEventListener('blur', () => setTimeout(closeDropdown, 150));
-    document.addEventListener('click', (e) => { if (!input.contains(e.target) && !dropdown.contains(e.target)) closeDropdown(); });
-
-    return {
-        enable(placeholderText) { input.disabled = false; input.placeholder = placeholderText || 'ابحث أو اختر...'; },
-        setOptions(newOptions) { options = newOptions; }
-    };
-}
-
-let companyCombobox = null;
-
-async function loadCompaniesForCombobox() {
-    companyCombobox = setupSearchableCombobox({
-        inputId: 'bulkTaskCompanySearch',
-        hiddenId: 'bulkTaskCompanyId',
-        dropdownId: 'bulkTaskCompanyDropdown',
-        options: [],
-        emptyText: 'لا توجد شركات مطابقة',
-        onSelectExtra: (opt) => handleCompanySelected(opt.value)
+async function loadCompaniesForPicker() {
+    companyPicker = CompanyMultiPicker.create({
+        containerId: 'companyMultiPicker',
+        onChange: (ids) => handleCompaniesSelected(ids)
     });
 
     try {
-        let query = dbClient.from('companies').select('id, name').order('name', { ascending: true });
+        // الشركات النشطة فقط (السجلات القديمة بلا قيمة status تُعتبر نشطة)
+        let query = dbClient.from('companies').select('id, name').or('status.eq.active,status.is.null').order('name', { ascending: true });
         if (currentUserScope.companyIds !== null) {
-            if (currentUserScope.companyIds.length === 0) {
-                companyCombobox.enable('لا توجد شركات مملوكة لحسابك بعد');
-                return;
-            }
+            if (currentUserScope.companyIds.length === 0) return;
             query = query.in('id', currentUserScope.companyIds);
         }
 
@@ -165,70 +112,102 @@ async function loadCompaniesForCombobox() {
         if (error) throw new Error(error.message);
 
         companiesOptionsCache = (data || []).map(c => ({ value: String(c.id), label: c.name || '----' }));
-        companyCombobox.setOptions(companiesOptionsCache);
-        companyCombobox.enable(companiesOptionsCache.length ? 'ابحث عن شركة...' : 'لا توجد شركات مضافة بعد');
-
-        // لو مسؤول الشركة يملك شركة واحدة فقط، اخترها تلقائياً وحمّل موظفيها مباشرة
-        if (currentUserScope.companyIds && companiesOptionsCache.length === 1) {
-            const only = companiesOptionsCache[0];
-            document.getElementById('bulkTaskCompanyId').value = only.value;
-            document.getElementById('bulkTaskCompanySearch').value = only.label;
-            handleCompanySelected(only.value);
-        }
+        companyPicker.setCompanies(companiesOptionsCache);
     } catch (error) {
         console.error('تعذّر تحميل قائمة الشركات:', error.message);
-        document.getElementById('bulkTaskCompanySearch').placeholder = 'تعذّر تحميل القائمة';
+        const holder = document.getElementById('companyMultiPicker');
+        if (holder) holder.insertAdjacentHTML('beforeend', '<p class="cmp-empty">تعذّر تحميل قائمة الشركات.</p>');
     }
 }
 
 // =========================================================================
-// 3. جلب موظفي الشركة المختارة (عبر employee_links) وعرضهم كشرائح قابلة للتحديد
+// 3. جلب موظفي الشركات المختارة (عبر employee_links) وعرضهم كشرائح قابلة للتحديد،
+//    مجمّعين تحت عنوان كل شركة عند اختيار أكثر من شركة.
 //    نجلب أيضاً تاريخ الربط وتاريخ انتهاء الربط لكل موظف (وليس فقط اسمه
 //    ومسمّاه الوظيفي)، لاستخدامهما لاحقاً في تحديد الفترة الصحيحة لتوليد
 //    المهام التلقائي، وكذلك في التحقق من صحة فترة الإسناد بالوضع اليدوي:
 //    لا تُسنَد مهام لأي موظف خارج فترة ربطه الفعلية بالشركة.
+//    المفتاح "companyId:employeeId" يميّز نفس الموظف إن ارتبط بأكثر من شركة محددة،
+//    وكل مهمة تُحفظ بشركة الربط الذي اختير الموظف من خلاله.
 // =========================================================================
-async function handleCompanySelected(companyId) {
+// 📅 تاريخ اليوم YYYY-MM-DD بتوقيت جهاز المستخدم — لعرض الروابط النشطة فقط (بلا تاريخ انتهاء،
+// أو لم يأتِ تاريخ انتهائها بعد). الموظفون الذين أُنهي ربطهم لا يظهرون بقائمة الإسناد.
+function getTodayDateStringForLinks() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function employeeKey(companyId, employeeId) { return `${companyId}:${employeeId}`; }
+
+async function handleCompaniesSelected(companyIds) {
+    const seq = ++employeesLoadSeq;
     const listContainer = document.getElementById('employeesPickerList');
     const searchInput = document.getElementById('employeesPickerSearch');
     const selectAllCheckbox = document.getElementById('selectAllEmployeesCheckbox');
 
-    listContainer.innerHTML = `<p class="employees-picker-empty">جاري تحميل موظفي الشركة...</p>`;
+    const previouslySelected = new Set(getSelectedEmployeeKeys());
+
     searchInput.disabled = true;
     selectAllCheckbox.disabled = true;
     selectAllCheckbox.checked = false;
 
+    if (!companyIds || companyIds.length === 0) {
+        currentCompanyEmployees = [];
+        listContainer.innerHTML = `<p class="employees-picker-empty">اختر شركة واحدة على الأقل لعرض موظفيها المرتبطين.</p>`;
+        return;
+    }
+
+    listContainer.innerHTML = `<p class="employees-picker-empty">جاري تحميل موظفي الشركات...</p>`;
+
     try {
         const { data, error } = await dbClient
             .from('employee_links')
-            .select('employee_id, job_title, link_date, link_end_date, employees(id, name)')
-            .eq('company_id', companyId);
+            .select('employee_id, company_id, job_title, link_date, link_end_date, employees(id, name)')
+            .in('company_id', companyIds.map(Number))
+            // روابط نشطة فقط: الموظفون الذين انتهى ربطهم (link_end_date قبل اليوم) لا يظهرون للإسناد
+            .or(`link_end_date.is.null,link_end_date.gte.${getTodayDateStringForLinks()}`);
         if (error) throw new Error(error.message);
+        if (seq !== employeesLoadSeq) return; // تغيّر التحديد أثناء التحميل — تجاهل هذه النتيجة
 
+        const seen = new Set();
         currentCompanyEmployees = (data || [])
             .filter(row => row.employees)
             .map(row => ({
+                key: employeeKey(row.company_id, row.employees.id),
                 employee_id: row.employees.id,
+                company_id: row.company_id,
+                company_name: companyPicker ? companyPicker.getLabel(row.company_id) : String(row.company_id),
                 name: row.employees.name,
                 job_title: row.job_title || '',
                 link_date: row.link_date || null,
                 link_end_date: row.link_end_date || null
             }))
-            .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+            .filter(emp => { if (seen.has(emp.key)) return false; seen.add(emp.key); return true; })
+            .sort((a, b) => a.company_name.localeCompare(b.company_name, 'ar') || a.name.localeCompare(b.name, 'ar'));
 
         if (currentCompanyEmployees.length === 0) {
-            listContainer.innerHTML = `<p class="employees-picker-empty">لا يوجد موظفون مرتبطون بهذه الشركة. اربط الموظفين بها أولاً من شاشة "ربط الموظفين".</p>`;
+            listContainer.innerHTML = `<p class="employees-picker-empty">لا يوجد موظفون مرتبطون بالشركات المحددة. اربط الموظفين بها أولاً من شاشة "ربط الموظفين".</p>`;
             return;
         }
 
-        listContainer.innerHTML = currentCompanyEmployees.map(emp => `
-            <label class="employee-picker-chip" data-emp-name="${escHtml(emp.name.toLowerCase())}">
-                <input type="checkbox" class="employee-picker-checkbox" value="${emp.employee_id}">
+        const showCompanyHeadings = companyIds.length > 1;
+        let html = '';
+        let lastCompanyId = null;
+        currentCompanyEmployees.forEach(emp => {
+            if (showCompanyHeadings && emp.company_id !== lastCompanyId) {
+                const count = currentCompanyEmployees.filter(e => e.company_id === emp.company_id).length;
+                html += `<div class="employees-picker-company-heading" data-company-heading="${escHtml(emp.company_id)}">🏢 ${escHtml(emp.company_name)} (${count})</div>`;
+                lastCompanyId = emp.company_id;
+            }
+            html += `
+            <label class="employee-picker-chip" data-emp-name="${escHtml(emp.name.toLowerCase())}" data-company-id="${escHtml(emp.company_id)}">
+                <input type="checkbox" class="employee-picker-checkbox" value="${escHtml(emp.key)}"${previouslySelected.has(emp.key) ? ' checked' : ''}>
                 <span class="chip-box"></span>
                 <span class="chip-text">${escHtml(emp.name)}</span>
                 ${emp.job_title ? `<span class="chip-job-title">— ${escHtml(emp.job_title)}</span>` : ''}
-            </label>
-        `).join('');
+            </label>`;
+        });
+        listContainer.innerHTML = html;
 
         wireEmployeeChipsToggle();
         searchInput.disabled = false;
@@ -236,7 +215,8 @@ async function handleCompanySelected(companyId) {
         selectAllCheckbox.disabled = false;
 
     } catch (error) {
-        console.error('تعذّر تحميل موظفي الشركة:', error.message);
+        if (seq !== employeesLoadSeq) return;
+        console.error('تعذّر تحميل موظفي الشركات:', error.message);
         listContainer.innerHTML = `<p class="employees-picker-empty">تعذّر تحميل الموظفين: ${escHtml(error.message)}</p>`;
     }
 }
@@ -250,8 +230,16 @@ function wireEmployeeChipsToggle() {
     });
 }
 
-function getSelectedEmployeeIds() {
-    return Array.from(document.querySelectorAll('.employee-picker-checkbox:checked')).map(cb => Number(cb.value));
+function getSelectedEmployeeKeys() {
+    return Array.from(document.querySelectorAll('.employee-picker-checkbox:checked')).map(cb => cb.value);
+}
+
+// الإسنادات المحددة: [{ company_id, employee_id }] (بلا تكرار لنفس الشركة/الموظف)
+function getSelectedAssignments() {
+    return Array.from(new Set(getSelectedEmployeeKeys())).map(key => {
+        const [companyId, employeeId] = key.split(':');
+        return { key, company_id: Number(companyId), employee_id: Number(employeeId) };
+    });
 }
 
 // =========================================================================
@@ -304,7 +292,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
     }
 
-    await loadCompaniesForCombobox();
+    await loadCompaniesForPicker();
 
     document.getElementById('bulkTaskAutoGenerate').addEventListener('change', applyAutoGenerateModeUI);
     applyAutoGenerateModeUI();
@@ -329,6 +317,12 @@ document.addEventListener('DOMContentLoaded', async () => {
             const matches = !query || chip.getAttribute('data-emp-name').includes(query);
             chip.classList.toggle('hidden-by-search', !matches);
         });
+        document.querySelectorAll('.employees-picker-company-heading').forEach(headingEl => {
+            const id = headingEl.getAttribute('data-company-heading');
+            const anyVisible = Array.from(document.querySelectorAll('.employee-picker-chip'))
+                .some(c => c.getAttribute('data-company-id') === id && !c.classList.contains('hidden-by-search'));
+            headingEl.style.display = anyVisible ? '' : 'none';
+        });
     });
 
     const form = document.getElementById('bulkTaskForm');
@@ -337,21 +331,30 @@ document.addEventListener('DOMContentLoaded', async () => {
         hideFormAlert();
 
         const isAuto = isAutoGenerateMode();
-        const companyId = document.getElementById('bulkTaskCompanyId').value;
+        const companyIds = companyPicker ? companyPicker.getSelectedIds() : [];
         const title = document.getElementById('bulkTaskTitle').value.trim();
         const description = document.getElementById('bulkTaskDescription').value.trim();
         const type = document.getElementById('bulkTaskType').value;
         const status = document.getElementById('bulkTaskStatus').value;
         const startDate = document.getElementById('bulkTaskStartDate').value;
         const dueDate = document.getElementById('bulkTaskDueDate').value;
-        const selectedEmployeeIds = getSelectedEmployeeIds();
+        const selectedAssignments = getSelectedAssignments();
+        const selectedEmployeeIds = Array.from(new Set(selectedAssignments.map(a => a.employee_id)));
 
         ['company_id', 'title', 'employees', 'start_date', 'due_date'].forEach(f => setFieldError(f, null));
         let hasError = false;
 
-        if (!companyId) { setFieldError('company_id', 'الرجاء اختيار الشركة.'); hasError = true; }
+        if (companyIds.length === 0) { setFieldError('company_id', 'الرجاء اختيار شركة واحدة على الأقل.'); hasError = true; }
         if (!isAuto && !title) { setFieldError('title', 'الرجاء إدخال عنوان المهمة.'); hasError = true; }
-        if (selectedEmployeeIds.length === 0) { setFieldError('employees', 'الرجاء اختيار موظف واحد على الأقل.'); hasError = true; }
+        if (selectedAssignments.length === 0) { setFieldError('employees', 'الرجاء اختيار موظف واحد على الأقل.'); hasError = true; }
+        else if (selectedEmployeeIds.length < selectedAssignments.length) {
+            // نفس الموظف محدد تحت أكثر من شركة: سيُسند له مهمتان بنفس الفترة (تعارض) — نمنعه صراحةً
+            const dupNames = selectedEmployeeIds
+                .filter(id => selectedAssignments.filter(a => a.employee_id === id).length > 1)
+                .map(id => (currentCompanyEmployees.find(e => e.employee_id === id) || {}).name || `#${id}`);
+            setFieldError('employees', `الموظف/الموظفون التالية أسماؤهم مرتبطون بأكثر من شركة محددة، والمطلوب تحديدهم تحت شركة واحدة فقط: ${dupNames.join('، ')}`);
+            hasError = true;
+        }
         // 📌 "من تاريخ" إلزامي دائماً بهذه الشاشة (الإسناد لموظفين يحدث دائماً)
         if (!startDate) { setFieldError('start_date', 'الرجاء تحديد "من تاريخ" — إلزامي عند إسناد المهمة للموظفين.'); hasError = true; }
         if (isAuto && !dueDate) { setFieldError('due_date', 'فترة المهمة إلزامية في وضع التوليد التلقائي.'); hasError = true; }
@@ -367,8 +370,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (isAuto) {
             await runAutoGenerateFlow({
-                companyId, startDate, dueDate,
-                selectedEmployeeIds, submitBtn, originalText
+                startDate, dueDate,
+                selectedAssignments, selectedEmployeeIds, submitBtn, originalText
             });
             return;
         }
@@ -385,7 +388,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             // تقاطع الفترة مع أي مهمة أخرى مُسندة لأي منهم مسبقاً (بأي شركة
             // وبأي حالة). إن وُجد أي تعارض لأي موظف، تُرفض الدفعة كاملة —
             // لا تُحفظ أي مهمة جزئياً — ويظهر تنبيه يوضح الموظف والسبب.
-            const validation = await validateBulkAssignmentPeriod(selectedEmployeeIds, effectiveStartDate, effectiveDueDate);
+            const validation = await validateBulkAssignmentPeriod(selectedAssignments, effectiveStartDate, effectiveDueDate);
             if (!validation.ok) {
                 setFieldError('start_date', validation.message);
                 showFormAlert('تعذّر إسناد المهام: ' + validation.message, 'error');
@@ -399,12 +402,12 @@ document.addEventListener('DOMContentLoaded', async () => {
             // 📌 created_at يُسجَّل بنفس قيمة due_date (بدل وقت الحفظ الفعلي)
             // حتى يتطابق ترتيب المهام حسب created_at مع ترتيبها حسب تاريخ
             // الاستحقاق الفعلي بشاشة "إدارة المهام".
-            const payloads = selectedEmployeeIds.map(employeeId => ({
+            const payloads = selectedAssignments.map(assignment => ({
                 title,
                 type,
                 status,
-                company_id: Number(companyId),
-                assigned_to: employeeId,
+                company_id: assignment.company_id,
+                assigned_to: assignment.employee_id,
                 start_date: effectiveStartDate,
                 due_date: effectiveDueDate,
                 created_at: effectiveDueDate,
@@ -438,10 +441,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 //     ⚠️ لا تُعدَّل أو تُفحَص أي مهام/بيانات قديمة بهذا التحقق — يُستخدم فقط
 //     لمنع إنشاء تعارض جديد عند الحفظ، ولا يمسّ السجلات الحالية إطلاقاً.
 // =========================================================================
-async function validateBulkAssignmentPeriod(employeeIds, periodStart, periodEnd) {
-    // 1. فترة ربط كل موظف بالشركة (بيانات مُحمَّلة مسبقاً بذاكرة الصفحة، بلا استعلام إضافي)
-    for (const empId of employeeIds) {
-        const empInfo = currentCompanyEmployees.find(e => String(e.employee_id) === String(empId));
+async function validateBulkAssignmentPeriod(assignments, periodStart, periodEnd) {
+    const employeeIds = Array.from(new Set(assignments.map(a => a.employee_id)));
+
+    // 1. فترة ربط كل موظف بالشركة المحددة له (بيانات مُحمَّلة مسبقاً بذاكرة الصفحة، بلا استعلام إضافي)
+    for (const assignment of assignments) {
+        const empInfo = currentCompanyEmployees.find(e => e.key === assignment.key);
         if (!empInfo) continue;
         if (empInfo.link_date && periodStart < empInfo.link_date) {
             return { ok: false, message: `الموظف "${empInfo.name}" غير مرتبط بالشركة إلا اعتباراً من ${empInfo.link_date}، لا يمكن إسناد مهمة قبل هذا التاريخ.` };
@@ -528,13 +533,14 @@ async function validateBulkAssignmentPeriod(employeeIds, periodStart, periodEnd)
 //    أي تعارض إطلاقاً، وهو ما كان يُنتج مهاماً بفترات متقاطعة فعلياً عند
 //    تشغيل التوليد التلقائي أكثر من مرة لنفس الموظف/فترة متقاربة — تم إصلاحه.
 // =========================================================================
-async function runAutoGenerateFlow({ companyId, startDate, dueDate, selectedEmployeeIds, submitBtn, originalText }) {
+async function runAutoGenerateFlow({ startDate, dueDate, selectedAssignments, selectedEmployeeIds, submitBtn, originalText }) {
     submitBtn.disabled = true;
     submitBtn.textContent = 'جاري التحضير...';
 
     try {
         // 1. موظفو الشركة المحددون فقط (مع مسمّاهم الوظيفي وتواريخ ربطهم المحمَّلة مسبقاً)
-        const selectedEmployees = currentCompanyEmployees.filter(emp => selectedEmployeeIds.includes(emp.employee_id));
+        const selectedKeys = new Set(selectedAssignments.map(a => a.key));
+        const selectedEmployees = currentCompanyEmployees.filter(emp => selectedKeys.has(emp.key));
 
         // 2. أيام الحضور الفعلي لهؤلاء الموظفين ضمن الفترة المحددة بالفورم (فلترة أولية
         //    عامة على مستوى النطاق الزمني الكامل؛ التقييد الدقيق بفترة ربط كل موظف
@@ -665,7 +671,7 @@ async function runAutoGenerateFlow({ companyId, startDate, dueDate, selectedEmpl
                     title: randomTitle,
                     type: 'مسندة',
                     status: 'مكتملة',
-                    company_id: Number(companyId),
+                    company_id: Number(emp.company_id),
                     assigned_to: emp.employee_id,
                     start_date: chunkStart,
                     due_date: chunkEnd,

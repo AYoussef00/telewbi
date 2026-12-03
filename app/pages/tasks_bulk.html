@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="../../resources/css/add_employee.css">
     <link rel="stylesheet" href="../../resources/css/attendance_bulk.css">
     <link rel="stylesheet" href="../../resources/css/tasks_bulk.css">
+    <link rel="stylesheet" href="../../resources/css/company-multi-picker.css">
 </head>
 <body>
 
@@ -47,7 +48,7 @@
                                 <span class="breadcrumb-separator" aria-hidden="true">/</span>
                                 <span class="breadcrumb-current">إضافة مهام متعددة</span>
                             </nav>
-                            <p class="view-subtitle">أنشئ نفس المهمة وأسندها لعدة موظفين من نفس الشركة دفعة واحدة، أو وّلد مهاماً تلقائياً حسب الحضور</p>
+                            <p class="view-subtitle">أنشئ نفس المهمة وأسندها لعدة موظفين من شركة أو أكثر دفعة واحدة، أو وّلد مهاماً تلقائياً حسب الحضور</p>
                         </div>
                     </div>
 
@@ -57,13 +58,8 @@
                         <!-- الشركة -->
                         <div class="form-grid">
                             <div class="form-group full-width" id="group-company_id">
-                                <label for="bulkTaskCompanySearch">🏢 الشركة</label>
-                                <div class="combo-box" id="comboBulkTaskCompany">
-                                    <input type="text" id="bulkTaskCompanySearch" class="combo-input" placeholder="ابحث عن شركة..." autocomplete="off">
-                                    <input type="hidden" id="bulkTaskCompanyId">
-                                    <span class="combo-arrow">▾</span>
-                                    <div class="combo-dropdown" id="bulkTaskCompanyDropdown"></div>
-                                </div>
+                                <label>🏢 الشركات <span class="optional-tag">(يمكن اختيار أكثر من شركة)</span></label>
+                                <div id="companyMultiPicker"></div>
                                 <span class="field-error" id="error-company_id"></span>
                             </div>
                         </div>
@@ -151,7 +147,7 @@
                                     </label>
                                 </div>
                                 <div class="employees-picker-list" id="employeesPickerList">
-                                    <p class="employees-picker-empty">اختر الشركة أولاً لعرض موظفيها المرتبطين.</p>
+                                    <p class="employees-picker-empty">اختر شركة واحدة على الأقل لعرض موظفيها المرتبطين.</p>
                                 </div>
                                 <span class="field-error" id="error-employees"></span>
                             </div>
@@ -171,6 +167,7 @@
     <script src="../../bootstrap/app-core.js"></script>
     <script src="../shared/sidebar.js?v=3"></script>
     <script src="../shared/navbar.js"></script>
-    <script src="../scripts/tasks_bulk.js?v=4"></script>
+    <script src="../shared/company-multi-picker.js?v=1"></script>
+    <script src="../scripts/tasks_bulk.js?v=7"></script>
 </body>
 </html>

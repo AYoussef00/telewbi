@@ -454,6 +454,7 @@ async function fetchAndRenderCollections() {
 
                 return {
                     linkId: link.id,
+                    companyId: link.company_id, // يُستخدم بتصدير/استيراد التحصيل لشركة محددة (collections-io.js)
                     employeeName: (link.employees && link.employees.name) ? link.employees.name : '----',
                     nationalId: (link.employees && link.employees.national_id) ? link.employees.national_id : '----',
                     // 🆕 تاريخ بدء ربط الموظف بالشركة (employee_links.link_date) —

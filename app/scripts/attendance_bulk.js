@@ -59,91 +59,25 @@ function wireOffDaysToggleChips() {
 }
 
 // =========================================================================
-// 2. مكوّن قائمة قابلة للبحث (Searchable Combobox) — اختيار الشركة حصرياً
+// 2. منتقي الشركات المتعدد — يمكن تحديد أكثر من شركة (أو "تحديد الكل") بدل شركة واحدة
+//    (المكوّن المشترك: app/shared/company-multi-picker.js)
 // =========================================================================
-function setupSearchableCombobox({ inputId, hiddenId, dropdownId, options, emptyText }) {
-    const input = document.getElementById(inputId);
-    const hidden = document.getElementById(hiddenId);
-    const dropdown = document.getElementById(dropdownId);
-
-    function renderOptions(filterText) {
-        const normalized = (filterText || '').trim().toLowerCase();
-        const filtered = normalized
-            ? options.filter(opt => opt.label.toLowerCase().includes(normalized))
-            : options;
-
-        dropdown.innerHTML = '';
-
-        if (filtered.length === 0) {
-            const emptyEl = document.createElement('div');
-            emptyEl.className = 'combo-empty';
-            emptyEl.textContent = emptyText || 'لا توجد نتائج مطابقة';
-            dropdown.appendChild(emptyEl);
-            return;
-        }
-
-        filtered.forEach(opt => {
-            const item = document.createElement('div');
-            item.className = 'combo-item';
-            if (String(hidden.value) === String(opt.value)) item.classList.add('selected');
-            item.textContent = opt.label;
-            item.addEventListener('mousedown', (e) => {
-                e.preventDefault();
-                hidden.value = opt.value;
-                input.value = opt.label;
-                closeDropdown();
-                hidden.dispatchEvent(new Event('change'));
-            });
-            dropdown.appendChild(item);
-        });
-    }
-
-    function openDropdown() {
-        renderOptions(input.value === getSelectedLabel() ? '' : input.value);
-        dropdown.classList.add('open');
-    }
-    function closeDropdown() { dropdown.classList.remove('open'); }
-    function getSelectedLabel() {
-        const match = options.find(opt => String(opt.value) === String(hidden.value));
-        return match ? match.label : '';
-    }
-
-    input.addEventListener('focus', () => { input.select(); openDropdown(); });
-    input.addEventListener('input', () => { renderOptions(input.value); dropdown.classList.add('open'); });
-    input.addEventListener('blur', () => {
-        setTimeout(() => { input.value = getSelectedLabel(); closeDropdown(); }, 120);
-    });
-    document.addEventListener('click', (e) => {
-        if (!input.contains(e.target) && !dropdown.contains(e.target)) closeDropdown();
-    });
-
-    return {
-        enable(placeholderText) { input.disabled = false; input.placeholder = placeholderText || 'ابحث أو اختر...'; },
-        setOptions(newOptions) { options = newOptions; }
-    };
-}
-
-let companyCombobox = null;
+let companyPicker = null;
 
 async function loadCompaniesForCombobox() {
-    companyCombobox = setupSearchableCombobox({
-        inputId: 'bulkCompanySearch',
-        hiddenId: 'bulkCompanyId',
-        dropdownId: 'bulkCompanyDropdown',
-        options: [],
-        emptyText: 'لا توجد شركات مطابقة'
-    });
+    companyPicker = CompanyMultiPicker.create({ containerId: 'companyMultiPicker' });
 
     try {
-        const { data, error } = await dbClient.from('companies').select('id, name').order('name', { ascending: true });
+        // الشركات النشطة فقط (السجلات القديمة بلا قيمة status تُعتبر نشطة)
+        const { data, error } = await dbClient.from('companies').select('id, name').or('status.eq.active,status.is.null').order('name', { ascending: true });
         if (error) throw new Error(error.message);
 
         companiesOptionsCache = (data || []).map(c => ({ value: String(c.id), label: c.name || '----' }));
-        companyCombobox.setOptions(companiesOptionsCache);
-        companyCombobox.enable(companiesOptionsCache.length ? 'ابحث عن شركة...' : 'لا توجد شركات مضافة بعد');
+        companyPicker.setCompanies(companiesOptionsCache);
     } catch (error) {
         console.error('تعذّر تحميل قائمة الشركات:', error.message);
-        document.getElementById('bulkCompanySearch').placeholder = 'تعذّر تحميل القائمة';
+        const holder = document.getElementById('companyMultiPicker');
+        if (holder) holder.insertAdjacentHTML('beforeend', '<p class="cmp-empty">تعذّر تحميل قائمة الشركات.</p>');
     }
 }
 
@@ -325,7 +259,7 @@ document.addEventListener('DOMContentLoaded', async function() {
         event.preventDefault();
         hideFormAlert();
 
-        const companyId = document.getElementById('bulkCompanyId').value;
+        const companyIds = companyPicker ? companyPicker.getSelectedIds() : [];
         const fromDate = document.getElementById('bulkFromDate').value;
         const toDate = document.getElementById('bulkToDate').value;
         const checkInFrom = document.getElementById('bulkCheckInFrom').value;
@@ -343,7 +277,7 @@ document.addEventListener('DOMContentLoaded', async function() {
         ['company_id', 'from_date', 'to_date', 'off_days', 'checkin_from', 'checkin_to', 'checkout_from', 'checkout_to', 'absent_days', 'late_days'].forEach(f => setFieldError(f, null));
         let hasError = false;
 
-        if (!companyId) { setFieldError('company_id', 'الرجاء اختيار الشركة.'); hasError = true; }
+        if (companyIds.length === 0) { setFieldError('company_id', 'الرجاء اختيار شركة واحدة على الأقل.'); hasError = true; }
         if (!fromDate) { setFieldError('from_date', 'الرجاء تحديد تاريخ البداية.'); hasError = true; }
         if (!toDate) { setFieldError('to_date', 'الرجاء تحديد تاريخ النهاية.'); hasError = true; }
         if (fromDate && toDate && fromDate > toDate) { setFieldError('to_date', 'يجب أن يكون تاريخ النهاية بعد تاريخ البداية أو يساويه.'); hasError = true; }
@@ -379,7 +313,7 @@ document.addEventListener('DOMContentLoaded', async function() {
             const { data: linkedRows, error: empError } = await dbClient
                 .from('employee_links')
                 .select('employee_id, link_date, employees(id, name)')
-                .eq('company_id', companyId)
+                .in('company_id', companyIds)
                 .or(`link_end_date.is.null,link_end_date.gte.${getTodayDateStringForLinks()}`);
 
             if (empError) throw new Error(empError.message);
@@ -396,11 +330,21 @@ document.addEventListener('DOMContentLoaded', async function() {
             const employees = Array.from(new Map(employeesRaw.map(e => [e.id, e])).values());
 
             if (employees.length === 0) {
-                showFormAlert('لا يوجد موظفون مرتبطون بهذه الشركة بعد. اربط الموظفين بها أولاً من شاشة "ربط الموظفين".', 'error');
+                showFormAlert('لا يوجد موظفون مرتبطون بالشركات المحددة بعد. اربط الموظفين بها أولاً من شاشة "ربط الموظفين".', 'error');
                 return;
             }
 
-            const linkDateByEmployeeId = new Map((linkedRows || []).map(row => [row.employee_id, row.link_date]));
+            // 🔗 قد يرتبط الموظف بأكثر من شركة محددة: نأخذ أقدم تاريخ ربط له (أو null = بلا تقييد
+            // لو أحد روابطه بلا تاريخ) حتى لا يُستبعد يوم حضور صحيح بسبب رابط أحدث بشركة أخرى.
+            const linkDateByEmployeeId = new Map();
+            (linkedRows || []).forEach(row => {
+                if (!linkDateByEmployeeId.has(row.employee_id)) {
+                    linkDateByEmployeeId.set(row.employee_id, row.link_date || null);
+                } else {
+                    const prev = linkDateByEmployeeId.get(row.employee_id);
+                    linkDateByEmployeeId.set(row.employee_id, (prev == null || !row.link_date) ? null : (prev < row.link_date ? prev : row.link_date));
+                }
+            });
 
             // 2. حساب أيام العمل ضمن النطاق (باستثناء أيام الإجازة الأسبوعية المختارة)
             const workingDays = getWorkingDaysInRange(fromDate, toDate, offDays);
@@ -439,7 +383,7 @@ document.addEventListener('DOMContentLoaded', async function() {
 
             // 4. تأكيد المستخدم قبل التوليد الفعلي
             const totalPossible = employees.length * workingDays.length;
-            const confirmMsg = `سيتم إنشاء سجلات حضور لـ ${employees.length} موظف عبر ${workingDays.length} يوم عمل (الحد الأقصى ${totalPossible} سجل، مع تجاهل أي سجل موجود مسبقاً لنفس الموظف والتاريخ، وأي تاريخ يسبق تاريخ ربط الموظف بالشركة).${absentCount > 0 || lateCount > 0 ? ` سيُسجَّل لكل موظف ${absentCount} يوم غياب و${lateCount} يوم تأخير موزعة عشوائياً.` : ' ولن يُسجَّل أي غياب أو تأخير (حضور كامل للفترة).'} هل تريد المتابعة؟`;
+            const confirmMsg = `سيتم إنشاء سجلات حضور لـ ${employees.length} موظف من ${companyIds.length} شركة عبر ${workingDays.length} يوم عمل (الحد الأقصى ${totalPossible} سجل، مع تجاهل أي سجل موجود مسبقاً لنفس الموظف والتاريخ، وأي تاريخ يسبق تاريخ ربط الموظف بالشركة).${absentCount > 0 || lateCount > 0 ? ` سيُسجَّل لكل موظف ${absentCount} يوم غياب و${lateCount} يوم تأخير موزعة عشوائياً.` : ' ولن يُسجَّل أي غياب أو تأخير (حضور كامل للفترة).'} هل تريد المتابعة؟`;
             if (!confirm(confirmMsg)) {
                 submitBtn.disabled = false;
                 submitBtn.textContent = originalText;

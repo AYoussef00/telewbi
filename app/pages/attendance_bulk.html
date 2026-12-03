@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="../../resources/css/add_employee.css">
     <link rel="stylesheet" href="../../resources/css/add_attendance.css">
     <link rel="stylesheet" href="../../resources/css/attendance_bulk.css">
+    <link rel="stylesheet" href="../../resources/css/company-multi-picker.css">
 </head>
 <body>
     <div class="app-container">
@@ -40,7 +41,7 @@
                                 <span class="breadcrumb-separator" aria-hidden="true">/</span>
                                 <span class="breadcrumb-current">إضافة سجلات حضور متعددة</span>
                             </nav>
-                            <p class="view-subtitle">املأ التفاصيل أدناه لإضافة سجلات حضور لجميع موظفي الشركة المحددة، لأيام العمل ضمن النطاق المحدد وباستثناء أيام الإجازة الأسبوعية المختارة</p>
+                            <p class="view-subtitle">املأ التفاصيل أدناه لإضافة سجلات حضور لجميع موظفي الشركات المحددة، لأيام العمل ضمن النطاق المحدد وباستثناء أيام الإجازة الأسبوعية المختارة</p>
                         </div>
                     </div>
 
@@ -50,13 +51,8 @@
                         <!-- الشركة -->
                         <div class="form-grid">
                             <div class="form-group full-width" id="group-company_id">
-                                <label for="bulkCompanySearch"><span class="inline-field-icon" data-icon="building"></span> الشركة</label>
-                                <div class="combo-box" id="comboBulkCompany">
-                                    <input type="text" id="bulkCompanySearch" class="combo-input" placeholder="ابحث عن شركة..." autocomplete="off" disabled>
-                                    <input type="hidden" id="bulkCompanyId">
-                                    <span class="combo-arrow">▾</span>
-                                    <div class="combo-dropdown" id="bulkCompanyDropdown"></div>
-                                </div>
+                                <label><span class="inline-field-icon" data-icon="building"></span> الشركات <span class="optional-tag">(يمكن اختيار أكثر من شركة)</span></label>
+                                <div id="companyMultiPicker"></div>
                                 <span class="field-error" id="error-company_id"></span>
                             </div>
                         </div>
@@ -168,6 +164,7 @@
     <script src="../../bootstrap/app-core.js"></script>
     <script src="../shared/sidebar.js?v=3"></script>
     <script src="../shared/navbar.js"></script>
-    <script src="../scripts/attendance_bulk.js?v=3"></script>
+    <script src="../shared/company-multi-picker.js?v=1"></script>
+    <script src="../scripts/attendance_bulk.js?v=5"></script>
 </body>
 </html>

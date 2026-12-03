@@ -1,0 +1,44 @@
+/* منتقي الشركات المتعدد (app/shared/company-multi-picker.js) */
+.cmp-toolbar { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; }
+.cmp-search {
+    flex: 1; height: 44px; padding: 0 16px; border: 1px solid #dcdcdc; border-radius: 8px;
+    font-size: 14px; outline: none; font-family: 'Cairo', sans-serif;
+}
+.cmp-search:focus { border-color: #e65c00; }
+.cmp-search:disabled { background-color: #f1f5f9; cursor: not-allowed; }
+.cmp-select-all {
+    display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700;
+    color: #475569; cursor: pointer; white-space: nowrap;
+}
+.cmp-select-all input[type="checkbox"] { width: 18px; height: 18px; accent-color: #e65c00; cursor: pointer; }
+.cmp-select-all input:disabled { cursor: not-allowed; }
+.cmp-list {
+    max-height: 240px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px;
+    display: flex; flex-wrap: wrap; gap: 10px; align-content: flex-start; min-height: 70px; background-color: #f8fafc;
+}
+.cmp-empty { color: #94a3b8; font-size: 13.5px; font-weight: 600; padding: 20px; text-align: center; width: 100%; }
+.cmp-chip {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px 8px 12px;
+    border: 1.5px solid #e2e8f0; border-radius: 20px; font-size: 13px; font-weight: 600; color: #475569;
+    background-color: #ffffff; cursor: pointer; user-select: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.cmp-chip:hover { border-color: #e65c00; }
+.cmp-chip input[type="checkbox"] { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; opacity: 0; pointer-events: none; }
+.cmp-box {
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 16px; height: 16px;
+    border: 1.5px solid #cbd5e1; border-radius: 4px; background-color: #ffffff; position: relative;
+}
+.cmp-box::after {
+    content: ''; position: absolute; inset-inline-start: 5px; top: 2px; width: 4px; height: 7px;
+    border: solid #ffffff; border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: 0;
+}
+.cmp-chip input:checked + .cmp-box { background-color: #e65c00; border-color: #e65c00; }
+.cmp-chip input:checked + .cmp-box::after { opacity: 1; }
+.cmp-chip.active { background-color: #fff5f0; border-color: #e65c00; color: #c2410c; }
+.cmp-count { font-size: 12.5px; color: #64748b; font-weight: 600; margin-top: 8px; }
+/* عنوان شركة داخل قائمة الموظفين عند اختيار أكثر من شركة */
+.employees-picker-company-heading {
+    flex-basis: 100%; width: 100%; font-size: 13px; font-weight: 700; color: #c2410c;
+    border-bottom: 1px dashed #fed7aa; padding-bottom: 4px; margin-top: 4px;
+}

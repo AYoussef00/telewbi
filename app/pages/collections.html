@@ -16,10 +16,13 @@
     <script src="../../routes/routes.js"></script>
     <script src="../shared/html-escape.js?v=1"></script>
     <script src="../shared/icons.js"></script>
+    <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://unpkg.com/exceljs@4.4.0/dist/exceljs.min.js"></script>
 
     <link rel="stylesheet" href="../../resources/css/global-layout.css?v=2">
     <link rel="stylesheet" href="../../resources/css/companies.css">
-    <link rel="stylesheet" href="../../resources/css/collections.css">
+    <link rel="stylesheet" href="../../resources/css/collections.css?v=2">
+    <link rel="stylesheet" href="../../resources/css/salaries.css?v=2">
     <link rel="stylesheet" href="../../resources/css/sidebar.css?v=2">
     <link rel="stylesheet" href="../../resources/css/navbar.css">
 
@@ -41,7 +44,9 @@
                         <p style="color: #64748b; font-size: 13px;" data-i18n="collectionsSubtitle">تسجيل تحصيل الرسوم الشهرية لموظفي الإضافة (صافي الراتب) — مدفوع أو غير مدفوع، بلا إصدار فاتورة</p>
                     </div>
                     <!-- الجهة اليسرى: اختيار الشهر المطلوب عرض/تسجيل تحصيله -->
-                    <div class="header-actions">
+                    <div class="header-actions" style="gap:12px; flex-wrap:wrap;">
+                        <!-- تصدير/استيراد التحصيل لشركة وشهر محددين (collections-io.js) -->
+                        <button type="button" class="btn-salaries" id="btnOpenCollectionsIo"><span data-icon="download"></span> تصدير / استيراد</button>
                         <label for="collectionMonthPicker" style="font-size:13px; color:#475569; font-weight:600; display:flex; align-items:center; gap:6px;">
                             <span data-icon="calendar"></span>
                             <span>الشهر:</span>
@@ -349,12 +354,77 @@
         </div>
     </div>
 
+    <!-- 📥📤 نافذة تصدير/استيراد التحصيل لشركة وشهر محددين -->
+    <div class="cio-overlay" id="cioModal">
+        <div class="cio-box">
+            <div class="cio-header">
+                <h2>تصدير / استيراد تحصيل الموظفين</h2>
+                <button type="button" class="btn-close-x" id="cioCloseBtn" aria-label="إغلاق">×</button>
+            </div>
+
+            <div class="salaries-form-grid">
+                <div class="salaries-field">
+                    <label for="cioCompanySearch">الشركة</label>
+                    <div class="sal-combo">
+                        <input type="text" id="cioCompanySearch" placeholder="جاري تحميل الشركات..." autocomplete="off" disabled>
+                        <input type="hidden" id="cioCompany">
+                        <div class="sal-combo-dropdown" id="cioCompanyDropdown"></div>
+                    </div>
+                </div>
+                <div class="salaries-field">
+                    <label for="cioMonth">الشهر</label>
+                    <input type="month" id="cioMonth">
+                </div>
+            </div>
+
+            <div class="cio-section">
+                <h3>1) التصدير</h3>
+                <p class="salaries-note">ملف Excel يحتوي على المبلغ المستلم، تاريخ السداد، طريقة التحصيل، ملاحظات.</p>
+                <div class="salaries-actions"><button type="button" class="btn-salaries" id="cioExportBtn" disabled>تصدير القالب (Excel)</button></div>
+            </div>
+
+            <div class="cio-section">
+                <h3>2) الاستيراد</h3>
+                <p class="salaries-note">ارفع الملف المعدل.</p>
+                <div class="salaries-field" style="margin-top:10px;">
+                    <input type="file" id="cioFile" accept=".xlsx,.xls,.csv">
+                </div>
+            </div>
+
+            <div class="salaries-msg" id="cioMsg"></div>
+
+            <div id="cioPreviewCard" style="display:none;">
+                <div class="salaries-summary" id="cioPreviewSummary"></div>
+                <div class="cio-table-wrap">
+                    <table class="companies-table">
+                        <thead>
+                            <tr>
+                                <th>الموظف</th>
+                                <th>رقم الهوية</th>
+                                <th style="text-align:center;">المستلم</th>
+                                <th style="text-align:center;">تاريخ السداد</th>
+                                <th style="text-align:center;">الطريقة</th>
+                                <th style="text-align:center;">الحالة</th>
+                                <th style="text-align:center;">النتيجة</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cioPreviewBody"></tbody>
+                    </table>
+                </div>
+                <div class="salaries-actions">
+                    <button type="button" class="btn-salaries" id="cioImportBtn" data-perm="edit:finance_collections" disabled>استيراد وحفظ التحصيل</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="../../bootstrap/permissions.js?v=8"></script>
     <script src="../../bootstrap/app-core.js"></script>
     <script src="../shared/sidebar.js?v=3"></script>
     <script src="../shared/navbar.js"></script>
     <script src="../shared/row-actions.js?v=1"></script>
     <script src="../shared/employee-salaries.js?v=2"></script>
-    <script src="../scripts/collections.js?v=19"></script>
+    <script src="../scripts/collections.js?v=20"></script>
+    <script src="../shared/collections-io.js?v=2"></script>
 </body>
 </html>
