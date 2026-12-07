@@ -13,7 +13,7 @@
 
     <!-- استدعاء حزمة سوبابيس الرسمية عبر خادم unpkg المباشر والمستقر -->
      <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
-    <link rel="stylesheet" href="resources/css/homepage.css">
+    <link rel="stylesheet" href="resources/css/homepage.css?v=2">
 </head>
 <body>
     <!-- Main Navigation Bar -->
@@ -39,7 +39,7 @@
     <section class="hero">
         <div class="hero-content">
             <h1 data-i18n="hero_title">المنصة المحلية الرائدة للاستشارات الإدارية للشركات</h1>
-            <p data-i18n="hero_desc">نقدّم حلولاً رقمية متكاملة لإدارة الموارد البشرية والعمليات الإدارية اليومية لشركتك، بأعلى معايير الكفاءة والاحترافية.</p>
+            <p id="heroDesc" class="hero-typewriter" data-i18n="hero_desc">نقدّم حلولاً رقمية متكاملة لإدارة الموارد البشرية والعمليات الإدارية اليومية لشركتك، بأعلى معايير الكفاءة والاحترافية.</p>
         </div>
         <div class="hero-image">
             <div class="image-placeholder">
@@ -202,6 +202,6 @@
     <!-- ربط السكربت الخارجي للترجمة والتلاشي السلس -->
     <script src="config/supabase.js"></script>
     <script src="routes/routes.js"></script>
-    <script src="app/scripts/site/homepage.js?v=2"></script>
+    <script src="app/scripts/site/homepage.js?v=3"></script>
 </body>
 </html>

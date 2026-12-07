@@ -170,14 +170,15 @@ function setupSidebarAutoCollapse() {
 }
 
 /**
- * يستعيد حالة الطي المحفوظة من زيارة سابقة فور تحميل القائمة، لمنع أي وميض بصري
+ * يطوي القائمة فور تحميلها (قبل إظهارها) لمنع أي وميض بصري
  */
 function applyStoredSidebarCollapseState() {
     const appShell = document.querySelector(".app-container");
     if (!appShell) return;
 
-    const storedState = localStorage.getItem(SIDEBAR_COLLAPSE_STORAGE_KEY);
-    if (storedState === "true") {
+    // 📐 القائمة تُفتح مطويّة (وضع الأيقونات) دائماً عند فتح أي شاشة على الحاسوب، ولا يُستعاد
+    // التفضيل المحفوظ بعد الآن. على الجوال لا تُطوى (القائمة هناك درج منزلق).
+    if (window.innerWidth > SIDEBAR_AUTO_COLLAPSE_MAX_MOBILE_WIDTH) {
         appShell.classList.add("sidebar-collapsed");
     }
 }

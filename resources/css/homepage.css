@@ -251,6 +251,24 @@ body {
     margin-bottom: 30px;
 }
 
+/* ⌨️ تأثير الكتابة حرفاً حرفاً (homepage.js → startTypewriter): الجزء المتبقي يحجز المساحة دون أن يظهر */
+.hero-typewriter .tw-rest {
+    visibility: hidden;
+}
+.hero-typewriter .tw-typed::after {
+    content: "";
+    display: inline-block;
+    width: 2px;
+    height: 1em;
+    margin-inline-start: 2px;
+    vertical-align: text-bottom;
+    background-color: #c9a227;
+    animation: tw-caret-blink 0.9s steps(1) infinite;
+}
+@keyframes tw-caret-blink {
+    50% { opacity: 0; }
+}
+
 .hero-buttons {
     display: flex;
     align-items: center;

@@ -136,6 +136,49 @@ function loadTranslation(lang) {
     return lang === 'en' ? EN_TRANSLATIONS : AR_TRANSLATIONS;
 }
 
+// ⌨️ تأثير الكتابة حرفاً حرفاً لنص الهيرو (#heroDesc): يُكتب النص، ثم يتوقف قليلاً، ثم يُعاد من البداية.
+// نحجز مساحة النص الكامل بجزء مخفي (visibility:hidden) حتى لا يقفز تخطيط الصفحة أثناء الكتابة.
+var TYPEWRITER_CHAR_DELAY_MS = 55;     // الفاصل بين كل حرف
+var TYPEWRITER_RESTART_DELAY_MS = 2500; // الانتظار بعد اكتمال النص قبل إعادته
+var typewriterTimer = null;
+
+function startTypewriter(element, fullText) {
+    if (typewriterTimer) { clearTimeout(typewriterTimer); typewriterTimer = null; }
+
+    var chars = Array.from(fullText);
+    element.setAttribute('aria-label', fullText);
+
+    // احترام تفضيل تقليل الحركة: يُعرض النص كاملاً بلا كتابة
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        element.textContent = fullText;
+        return;
+    }
+
+    var typedSpan = document.createElement('span');
+    typedSpan.className = 'tw-typed';
+    typedSpan.setAttribute('aria-hidden', 'true');
+    var restSpan = document.createElement('span');
+    restSpan.className = 'tw-rest';
+    restSpan.setAttribute('aria-hidden', 'true');
+    element.textContent = '';
+    element.appendChild(typedSpan);
+    element.appendChild(restSpan);
+
+    var index = 0;
+    function step() {
+        typedSpan.textContent = chars.slice(0, index).join('');
+        restSpan.textContent = chars.slice(index).join('');
+        if (index < chars.length) {
+            index++;
+            typewriterTimer = setTimeout(step, TYPEWRITER_CHAR_DELAY_MS);
+        } else {
+            index = 0; // بعد الانتهاء: انتظار ثم إعادة الكتابة من جديد
+            typewriterTimer = setTimeout(step, TYPEWRITER_RESTART_DELAY_MS);
+        }
+    }
+    step();
+}
+
 function switchLanguage(lang) {
     var data = loadTranslation(lang);
     if (!data) return;
@@ -153,6 +196,8 @@ function switchLanguage(lang) {
             if (data[key]) {
                 if (element.tagName === 'TITLE') {
                     document.title = data[key];
+                } else if (element.id === 'heroDesc') {
+                    startTypewriter(element, data[key]);
                 } else {
                     element.textContent = data[key];
                 }
