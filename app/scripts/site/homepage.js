@@ -211,6 +211,9 @@ function switchLanguage(lang) {
         htmlTag.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
         if (langBtn) langBtn.textContent = lang === 'ar' ? 'English' : 'العربية';
 
+        // 📞 إعادة تطبيق بيانات التواصل المحفوظة بالنظام (العنوان/الجوال/البريد) فوق ترجمة الفوتر الافتراضية
+        if (window.SiteContact) window.SiteContact.apply();
+
         // Re-introduce content fade-in
         elements.forEach(function(element) {
             element.classList.remove('fade-out');

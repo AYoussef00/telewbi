@@ -20,7 +20,7 @@
     <link rel="stylesheet" href="../../resources/css/sidebar.css?v=2">
     <link rel="stylesheet" href="../../resources/css/navbar.css">
     <link rel="stylesheet" href="../../resources/css/profile.css">
-    <link rel="stylesheet" href="../../resources/css/settings.css?v=2">
+    <link rel="stylesheet" href="../../resources/css/settings.css?v=4">
 </head>
 <body>
 
@@ -97,6 +97,41 @@
                         </div>
 
 
+                        <!-- 📞 بيانات التواصل بالموقع العام — لمدير عام النظام فقط (انظر settings.js) -->
+                        <div class="form-card site-contact-card" id="siteContactCard" style="display:none;">
+                            <h3 class="card-title">📞 بيانات التواصل بالموقع</h3>
+                            <p class="settings-desc">العنوان ورقم الجوال والبريد الإلكتروني الظاهرة في قسم «تواصل معنا» أسفل الصفحة الرئيسية وصفحتي سياسة الخصوصية والشروط والأحكام.</p>
+                            <form id="siteContactForm" novalidate>
+                                <div class="site-contact-grid">
+                                    <div class="site-contact-field">
+                                        <label for="scPhone">رقم الجوال</label>
+                                        <input type="text" id="scPhone" dir="ltr" maxlength="25" placeholder="+966 11 450 8452" autocomplete="off">
+                                    </div>
+                                    <div class="site-contact-field">
+                                        <label for="scEmail">البريد الإلكتروني</label>
+                                        <input type="email" id="scEmail" dir="ltr" maxlength="120" placeholder="info@example.com" autocomplete="off">
+                                    </div>
+                                    <div class="site-contact-field full">
+                                        <label for="scAddressAr">العنوان (بالعربية)</label>
+                                        <textarea id="scAddressAr" rows="2" maxlength="300"></textarea>
+                                    </div>
+                                    <div class="site-contact-field full">
+                                        <label for="scAddressEn">العنوان (بالإنجليزية)</label>
+                                        <textarea id="scAddressEn" rows="2" maxlength="300" dir="ltr"></textarea>
+                                    </div>
+                                    <div class="site-contact-field full">
+                                        <label for="scMapUrl">رابط الموقع على الخريطة (اختياري)</label>
+                                        <input type="url" id="scMapUrl" dir="ltr" maxlength="500" placeholder="https://maps.app.goo.gl/..." autocomplete="off">
+                                    </div>
+                                </div>
+                                <div class="site-contact-actions">
+                                    <button type="submit" class="btn-goto-profile" id="btnSaveSiteContact">حفظ بيانات التواصل</button>
+                                    <a href="../../index.html" target="_blank" rel="noopener" class="site-contact-preview">معاينة الصفحة الرئيسية ↗</a>
+                                </div>
+                                <div class="facility-docs-msg" id="siteContactMsg"></div>
+                            </form>
+                        </div>
+
                         <!-- 🏢 مستندات المنشأة — تظهر لمدير عام النظام فقط (انظر settings.js) -->
                         <div class="form-card facility-docs-card" id="facilityDocsCard" style="display:none;">
                             <h3 class="card-title">🏢 مستندات المنشأة</h3>
@@ -117,6 +152,6 @@
     <script src="../../bootstrap/app-core.js"></script>
     <script src="../shared/sidebar.js?v=6"></script>
     <script src="../shared/navbar.js"></script>
-    <script src="../scripts/settings.js?v=5"></script>
+    <script src="../scripts/settings.js?v=6"></script>
 </body>
 </html>

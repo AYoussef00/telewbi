@@ -111,3 +111,29 @@
 .facility-docs-msg.ok { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
 .facility-docs-msg.err { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
 .facility-docs-msg.info { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+
+
+/* 📞 بطاقة بيانات التواصل بالموقع (مدير عام النظام) */
+.site-contact-card { grid-column: 1 / -1; }
+.site-contact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; margin-bottom: 16px; }
+.site-contact-field { display: flex; flex-direction: column; gap: 6px; }
+.site-contact-field.full { grid-column: 1 / -1; }
+.site-contact-field label { font-size: 13px; font-weight: 700; color: #334155; }
+.site-contact-field input,
+.site-contact-field textarea {
+    font-family: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid #cbd5e1;
+    border-radius: 8px; background: #fff; color: #1e293b; resize: vertical;
+}
+.site-contact-field input:focus,
+.site-contact-field textarea:focus { outline: none; border-color: #e65c00; box-shadow: 0 0 0 3px rgba(230, 92, 0, 0.12); }
+.site-contact-field.invalid input,
+.site-contact-field.invalid textarea { border-color: #dc2626; }
+.site-contact-error { font-size: 12.5px; color: #b91c1c; }
+.site-contact-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.site-contact-preview { font-size: 13px; color: #475569; text-decoration: none; }
+.site-contact-preview:hover { color: #e65c00; text-decoration: underline; }
+.facility-docs-msg.success { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+.facility-docs-msg.error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+@media (max-width: 640px) { .site-contact-grid { grid-template-columns: 1fr; } }
+.site-contact-actions .btn-goto-profile { width: auto; display: inline-block; padding-inline: 28px; border: none; cursor: pointer; font-family: inherit; }
+.site-contact-actions .btn-goto-profile:disabled { opacity: 0.6; cursor: wait; }

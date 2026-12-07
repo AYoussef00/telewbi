@@ -37,12 +37,12 @@ begin
   end loop;
 end $$;
 
--- 3) app_settings: مفتاح واحد فقط للمجهول
+-- 3) app_settings: مفتاحان فقط للمجهول (التسجيل الذاتي + بيانات تواصل الموقع العام site_contact_info)
 drop policy if exists app_settings_public_read on public.app_settings;
 drop policy if exists app_settings_anon_read on public.app_settings;
 drop policy if exists app_settings_auth_read on public.app_settings;
 create policy app_settings_anon_read on public.app_settings for select to anon
-  using (key = 'employee_self_registration_enabled');
+  using (key in ('employee_self_registration_enabled', 'site_contact_info'));
 create policy app_settings_auth_read on public.app_settings for select to authenticated
   using (true);
 

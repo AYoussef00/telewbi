@@ -28,8 +28,102 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (Permissions.isSuperAdmin()) {
         document.getElementById('facilityDocsCard').style.display = '';
         await loadFacilityDocuments();
+
+        // 📞 بيانات التواصل بالموقع العام (العنوان/الجوال/البريد)
+        document.getElementById('siteContactCard').style.display = '';
+        await initSiteContactCard();
     }
 });
+
+// =========================================================================
+// 📞 بيانات "تواصل معنا" بالموقع العام — تُحفظ بـ app_settings (المفتاح site_contact_info)
+//    وتُعرض بالصفحة الرئيسية وصفحتي الخصوصية والشروط (site-contact.js).
+//    الكتابة محمية بسياسة RLS (super_admin/admin)؛ هذه الواجهة لمدير عام النظام فقط.
+// =========================================================================
+const SITE_CONTACT_KEY = 'site_contact_info';
+
+function showSiteContactMsg(text, type) {
+    const box = document.getElementById('siteContactMsg');
+    box.textContent = text;
+    box.className = 'facility-docs-msg show ' + type;
+}
+
+function validateSiteContact(v) {
+    const errors = {};
+    if (!v.phone) errors.scPhone = 'رقم الجوال مطلوب.';
+    else if (!/^\+?[\d\s()-]{7,20}$/.test(v.phone) || v.phone.replace(/\D/g, '').length < 7) errors.scPhone = 'رقم جوال غير صالح (أرقام ومسافات و + فقط).';
+    if (!v.email) errors.scEmail = 'البريد الإلكتروني مطلوب.';
+    else if (!/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(v.email)) errors.scEmail = 'بريد إلكتروني غير صالح.';
+    if (!v.address_ar) errors.scAddressAr = 'العنوان بالعربية مطلوب.';
+    if (v.map_url && !/^https?:\/\/[^\s"'<>]+$/i.test(v.map_url)) errors.scMapUrl = 'يجب أن يبدأ الرابط بـ https://';
+    return errors;
+}
+
+function renderSiteContactErrors(errors) {
+    ['scPhone', 'scEmail', 'scAddressAr', 'scAddressEn', 'scMapUrl'].forEach(id => {
+        const field = document.getElementById(id).closest('.site-contact-field');
+        field.classList.toggle('invalid', !!errors[id]);
+        let err = field.querySelector('.site-contact-error');
+        if (errors[id]) {
+            if (!err) { err = document.createElement('span'); err.className = 'site-contact-error'; field.appendChild(err); }
+            err.textContent = errors[id];
+        } else if (err) {
+            err.remove();
+        }
+    });
+}
+
+async function initSiteContactCard() {
+    const form = document.getElementById('siteContactForm');
+    const btn = document.getElementById('btnSaveSiteContact');
+
+    try {
+        const { data, error } = await dbClient.from('app_settings').select('value').eq('key', SITE_CONTACT_KEY).maybeSingle();
+        if (error) throw new Error(error.message);
+        const v = (data && data.value) || {};
+        document.getElementById('scPhone').value = v.phone || '';
+        document.getElementById('scEmail').value = v.email || '';
+        document.getElementById('scAddressAr').value = v.address_ar || '';
+        document.getElementById('scAddressEn').value = v.address_en || '';
+        document.getElementById('scMapUrl').value = v.map_url || '';
+        if (!data) showSiteContactMsg('لا توجد بيانات محفوظة بعد — ستظهر القيم الافتراضية بالموقع إلى أن تحفظ. (إن فشل الحفظ نفّذ سكربت site_contact_settings.sql)', 'error');
+    } catch (e) {
+        console.error('تعذّر تحميل بيانات التواصل:', e.message);
+        showSiteContactMsg('تعذّر تحميل بيانات التواصل: ' + e.message, 'error');
+    }
+
+    form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const value = {
+            phone: document.getElementById('scPhone').value.trim(),
+            email: document.getElementById('scEmail').value.trim(),
+            address_ar: document.getElementById('scAddressAr').value.trim(),
+            address_en: document.getElementById('scAddressEn').value.trim(),
+            map_url: document.getElementById('scMapUrl').value.trim()
+        };
+        const errors = validateSiteContact(value);
+        renderSiteContactErrors(errors);
+        if (Object.keys(errors).length) { showSiteContactMsg('تحقق من الحقول المُعلَّمة ثم أعد المحاولة.', 'error'); return; }
+
+        btn.disabled = true;
+        try {
+            const { data: { session } } = await dbClient.auth.getSession();
+            const { error } = await dbClient.from('app_settings').upsert({
+                key: SITE_CONTACT_KEY,
+                value,
+                updated_at: new Date().toISOString(),
+                updated_by: session ? session.user.id : null
+            }, { onConflict: 'key' });
+            if (error) throw new Error(error.message);
+            showSiteContactMsg('تم حفظ بيانات التواصل — ستظهر بالموقع العام فوراً (قد يحتاج الزوار لتحديث الصفحة).', 'success');
+        } catch (e) {
+            console.error('فشل حفظ بيانات التواصل:', e.message);
+            showSiteContactMsg('فشل الحفظ: ' + e.message, 'error');
+        } finally {
+            btn.disabled = false;
+        }
+    });
+}
 
 // 📥 جلب ملخص بيانات الحساب الحالي (اسم/بريد/دور) للعرض القرائي فقط
 async function loadAccountSummary() {
